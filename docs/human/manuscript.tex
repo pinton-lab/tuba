@@ -986,6 +986,234 @@ angular-spectrum solver, the validation-report builder) consume the
 returned $(c\_map, \rho\_map, dz\_slab, frame)$ tuple identical in
 shape to the mouse and macaque loaders.
 
+\section{Cerebral vessel layers}\label{sec:vessels}
+The parcellations of \S\ref{sec:atlas} describe grey matter. Transcranial
+Doppler and functional ultrasound are planned against vessels, so the human
+binding also provides arteries and veins as MNI-space layers
+(\path{tuba.atlases.vessels}) that are warped into the Halle skull with the
+same saved forward transform as the parcellations. Arteries and veins are
+separate layers in all files and are never merged into a single vessel mask.
+Table~\ref{tab:vessel_sources} lists the four datasets. None of them is
+redistributed. They are staged by \path{tuba.data.fetch_vessels}, which
+verifies the SHA-256 of each file against the manifest and extracts only
+image, table and mesh files from the archives.
+
+\begin{table}[H]
+\centering
+\caption{Vessel datasets bound by \texttt{tuba.atlases.vessels}. The
+licence of a derived product is the licence of its source.}
+\label{tab:vessel_sources}
+\small
+\begin{tabular}{p{0.19\textwidth}p{0.33\textwidth}p{0.17\textwidth}p{0.21\textwidth}}
+\br
+Dataset & Content & Space & Licence \\
+\mr
+Mouches and Forkert \cite{mouches2019} & Artery probability, mean radius,
+radius SD, mean TOF image, 544 subjects & FSL MNI152, 0.5\,mm & CC0 \\
+Braincharter \cite{bernier2018} & Mean vesselness-filtered TOF (arteries)
+and SWI (veins), 41 subjects & MNI152, cropped 0.6\,mm grid & GPL-3.0 \\
+TopBrain \cite{topbrain2025,topcow2023} & 25 patients with paired CTA and
+MRA and voxel labels of named arteries and veins & native scan &
+non-commercial, source must be cited \\
+TopCoW centrelines \cite{musio2025} & Circle-of-Willis centreline
+morphometry, 125 patients & native scan & CC BY-NC 4.0 \\
+\br
+\end{tabular}
+\end{table}
+
+The Mouches and Forkert layers are CC0 and are stored apart from the other
+products so that they can be used alone. The Braincharter layers have the
+GPL-3.0 licence of the repository that releases them. The named-segment maps
+and the target coordinates of Table~\ref{tab:vessel_targets} are derived from
+TopBrain and inherit its terms, which permit non-commercial use with citation
+of the source and require permission of the data owner for commercial use.
+The TopCoW centreline values are used only as a morphometric comparison.
+
+Both population atlases are described by their authors as being in MNI space
+at 0.5\,mm without naming the template version, so the alignment to the ICBM
+2009a template was measured before the layers were used. The Mouches and
+Forkert volumes are on the $364\times436\times364$ grid of the FSL MNI152
+template. Their mean TOF image registers rigidly to the FSL MNI152 T1 with a
+residual displacement of 0.3 to 0.8\,mm at seven vessel landmarks and to the
+ICBM 2009a T1 with 1.3 to 1.5\,mm. This is the known difference between the
+two templates, which we measured independently as 0.7 to 1.8\,mm by rigid
+registration of one T1 to the other. The midline arteries of this atlas are
+0.8 to 1.1\,mm to the right of the 2009a midline. The Braincharter maps are on
+a cropped 0.6\,mm grid and include no anatomical image. A rigid registration of
+the Braincharter TOF map to the Mouches and Forkert probability gives an
+offset of 1.3 to 1.7\,mm, mostly in the left-right direction, and the
+Braincharter basilar artery, straight sinus and superior sagittal sinus are
+within 0.6\,mm of the 2009a midline. On the 2009a T1 the M1 ridge of both
+atlases is in the Sylvian cistern, the basilar artery is on the ventral
+surface of the pons and the superior sagittal sinus is on the midline at the
+upper boundary of the brain mask. The residual of 1 to 2\,mm is smaller than
+the between-subject spread of the vessels and is not corrected. The loaders
+return each layer on its own grid, or resampled to the 1\,mm template grid.
+
+The population atlases are unlabelled. A labelled map was built from the 25
+TopBrain patients. The CTA of each patient was registered to the ICBM 2009a
+T1 with ANTs (rigid, affine and SyN with mutual information) after a brain
+mask was extracted from the CTA. The Dice overlap of the warped CTA brain mask
+with the template mask is 0.971 to 0.988. The MRA of the same patient was
+registered rigidly to the CTA by an iterative closest-point fit of the artery
+labels that the two scans share, with a median residual of 0.25 to 0.43\,mm.
+The MRA then follows the CTA transform to the template, because the TOF slab
+is only 70 to 149\,mm thick. The label volumes were resampled to a 0.5\,mm
+template grid with a label interpolator and averaged in $2\times2\times2$
+blocks, which gives the fraction of each 1\,mm voxel occupied by each label.
+The CTA and MRA of one patient are not independent. The occupancy of a
+patient is therefore the mean of the two scans, and the probability of a
+label is the mean over patients whose field of view includes the voxel. The
+products are a probability volume for each of 42 artery labels and 6 vein
+labels and a maximum-probability label volume thresholded at 0.20. The
+proximal trunks exceed this threshold. The M3 segments, the communicating
+arteries and the basal veins have peak probabilities of 0.08 to 0.18 and are
+available only as probabilities.
+
+\begin{table}[H]
+\centering
+\caption{Named vessel targets in MNI152 ICBM 2009a coordinates (RAS, mm),
+as the mean over $n$ TopBrain patients. SD is the between-patient standard
+deviation of the point in three dimensions. The complete set, which includes
+the right side and the other labels, is returned by
+\texttt{tuba.atlases.vessels.vessel\_targets()} after the local build.}
+\label{tab:vessel_targets}
+\small
+\begin{tabular}{lrrrrrrr}
+\br
+Segment & $n$ & Centroid & SD & Proximal & SD & Distal & SD \\
+\mr
+ICA (left) & 25 & $(-16.2,-1.2,-33.5)$ & 4.3 & $(-19.2,-6.4,-50.2)$ & 8.1 & $(-15.4,2.7,-17.6)$ & 4.2 \\
+M1 (left) & 25 & $(-26.9,6.2,-19.5)$ & 4.2 & $(-17.6,2.9,-17.6)$ & 4.3 & $(-34.9,10.8,-22.7)$ & 6.5 \\
+M1 (right) & 24 & $(28.3,6.6,-21.8)$ & 4.2 & $(19.9,3.3,-18.9)$ & 4.8 & $(35.3,11.3,-24.3)$ & 5.1 \\
+M2 (left) & 25 & $(-41.4,0.7,-6.3)$ & 5.1 & $(-35.5,11.1,-22.8)$ & 6.7 & $(-41.0,-5.2,7.4)$ & 7.0 \\
+M3 (left) & 25 & $(-49.6,-13.2,9.4)$ & 6.9 & $(-41.4,-5.6,7.9)$ & 7.0 & $(-56.6,-20.0,14.0)$ & 26.7 \\
+A1A2 (left) & 25 & $(-4.0,12.2,-14.0)$ & 3.9 & $(-12.1,3.3,-16.9)$ & 5.5 & $(-1.9,23.3,-5.7)$ & 4.3 \\
+P1P2 (left) & 25 & $(-14.8,-17.0,-15.5)$ & 3.1 & $(-3.5,-8.4,-18.3)$ & 5.2 & $(-14.4,-35.0,-3.5)$ & 4.9 \\
+Basilar & 25 & $(0.1,-14.7,-36.4)$ & 4.8 & $(-1.2,-22.3,-50.2)$ & 7.6 & $(-1.0,-9.8,-19.1)$ & 5.4 \\
+Vein of Galen & 24 & $(0.7,-44.1,9.8)$ & 4.2 & $(0.7,-41.5,6.6)$ & 3.1 & $(0.6,-46.3,14.8)$ & 6.2 \\
+Straight sinus & 24 & $(-0.1,-63.1,4.4)$ & 7.1 & $(0.5,-46.6,15.5)$ & 6.4 & $(-0.2,-80.4,-12.6)$ & 12.5 \\
+Internal cerebral veins & 24 & $(0.4,-24.4,7.9)$ & 6.9 & $(1.1,-6.2,7.9)$ & 10.2 & $(0.7,-39.7,6.3)$ & 4.0 \\
+Basal vein (left) & 13 & $(-14.5,-27.2,-7.1)$ & 7.2 & $(-19.3,-10.4,-13.0)$ & 11.5 & $(-5.9,-39.7,2.3)$ & 15.0 \\
+Superior sagittal sinus & 25 & $(0.0,-29.2,55.0)$ & 24.4 & $(-0.2,66.3,14.9)$ & 11.3 & $(1.1,-90.0,22.2)$ & 37.2 \\
+\br
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:vessel_targets} gives the centroid of each segment and the
+points where it meets its upstream and downstream neighbours. The target keys
+include the parent artery, for example \texttt{MCA\_M1\_left}, because
+\texttt{M1\_left} is the primary motor cortex in the anatomical target table.
+The between-patient SD is 4 to 5\,mm for the M1 centroid with 25 patients. It
+is 5 to 7\,mm for the M2 and M3 centroids and 27\,mm for the distal point of
+M3. The M2 and M3 labels are branching trees that differ in each patient, so
+their centroids mark a region and should not be used as the position of one
+vessel. The SD of the superior sagittal sinus centroid is 24\,mm because the
+length of sinus inside the CTA field of view varies between patients. The M1
+segment was compared with independent sources. The probability-weighted
+centroid of the left M1 map is 0.1\,mm from the centroid of the Mouches and
+Forkert probability in the same region and that of the right M1 map is
+3.0\,mm from it. The same comparison gives 0.6\,mm for the basilar artery
+and 1.6 to 3.0\,mm for the ICA, A1A2 and P1P2 segments. The centreline length
+of the M1 label in the native scans is $24.3\pm7.1$\,mm on the right and
+$28.3\pm8.0$\,mm on the left, and the straight distance between its ends in
+MNI space is $19.0\pm3.1$ and $20.7\pm4.0$\,mm. Published M1 lengths are 14 to
+24\,mm depending on the definition of the endpoints, and one CTA study that
+measures from the MCA origin to the M2 origin reports $22.5\pm8.1$\,mm
+\cite{rai2013}. The M1 radius of the same 25 patients in the TopCoW centreline
+data is $1.67\pm0.19$\,mm on the right and $1.71\pm0.22$\,mm on the left. The
+radius from the label volume and the centreline length is 1.5 to 1.6\,mm. The
+Mouches and Forkert radius atlas has 1.1 to 1.2\,mm on the M1 ridge, which its
+authors describe as the lower end of anatomical values. The radius atlas
+should therefore be read as a relative map for the large arteries.
+
+The layers are warped to the 1\,mm Halle grid by
+\path{human.warp_vessels_to_halle} with the saved SyN forward transform
+of \S\ref{sec:registration}. The registration is not repeated. Continuous
+layers are interpolated linearly and label volumes with a label interpolator.
+The slab loader of \S\ref{sec:slab} accepts a list of layers and returns each
+of them on the grid of the sound-speed and density maps. The Halle specimen is
+a dry skull without vessels, and a layer sampled at the 0.125\,mm slab pitch
+is an interpolated population map. Fig.~\ref{fig:vessels} shows the artery
+probability, the vein density and the named segments on the native CT. The
+superior sagittal sinus follows the inner table of the vault on the midline,
+the basilar artery lies on the clivus, and the M1 and M2 segments lie in the
+Sylvian fissure. Of the artery probability, 5.6\,\% is in voxels above the
+bone threshold. This atlas includes the petrous and cavernous carotid and the
+vertebral arteries, which cross the skull base.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig7_vessels_on_halle.png}
+\caption{Vessel layers warped to the Halle skull, drawn on the native
+0.125\,mm CT with the warped brain mask in cyan. Rows are a midline sagittal
+plane and the coronal and axial planes through the M1 centroids. Columns are
+the CT alone, the artery probability, the SWI vein density and the named
+segments with probability of at least 0.08. Each overlay is the maximum over
+a slab of $\pm5$\,mm about the plane.}
+\label{fig:vessels}
+\end{figure}
+
+Table~\ref{tab:vessel_placement} gives the geometry of a straight beam from a
+contact point on the outer table to the centroid of each MCA segment.
+The table is computed by the script \path{vessel_placement.py} in
+\path{docs/human}. For an EEG site the contact point
+is the outer-table vertex within 10\,mm of the warped site that has the
+smallest incidence angle. Depth is measured from the outer table. Skull
+thickness is the distance between the entry into the outer table and the exit
+from the inner table along the beam in the native CT with the 700\,HU
+threshold. None of the 22 EEG sites is over the temporal window. The frontal
+sites Fp1 and Fp2 reach M1 at an incidence of 10 to 13$^\circ$ and a depth of
+73 to 74\,mm. The lateral sites T3, T4, F7 and F8 are closer, at 37 to 48\,mm,
+with an incidence of 32 to 38$^\circ$. The temporal window was therefore
+searched separately as the contact point with the thinnest skull among those
+with an incidence below 25$^\circ$ towards M1, within 30\,mm of MNI
+$(\mp68,5,-12)$. This point is on the greater wing of the sphenoid and reaches
+M1 at a depth of 31 to 32\,mm and an incidence of 20 to 25$^\circ$ through
+0.5 to 0.6\,mm of bone. From the same point M2 is at 29 to 32\,mm and
+31 to 32$^\circ$, and M3 is at 40 to 49\,mm and 43 to 48$^\circ$. The depths
+are for a dry skull and exclude the scalp and the temporalis muscle. The
+thickness of bone thinner than about 1\,mm is underestimated by a fixed
+threshold. The targets are population centroids, and the between-patient
+spread of Table~\ref{tab:vessel_targets} applies to each row.
+
+\begin{table}[H]
+\centering
+\caption{Beam geometry from the temporal window (TW) and from the EEG sites
+with the smallest incidence or depth to the centroid of each ipsilateral MCA
+segment. Entries are depth from the outer table (mm), skull thickness along
+the beam (mm) and incidence angle (degrees).}
+\label{tab:vessel_placement}
+\small
+\begin{tabular}{llll}
+\br
+Site & M1 & M2 & M3 \\
+\mr
+TW left & 30.8, 0.5, 20 & 31.9, 1.8, 31 & 49.4, 0.6, 43 \\
+T3 & 47.5, 6.6, 32 & 41.2, 3.8, 38 & 38.4, 1.0, 40 \\
+F7 & 36.6, 1.6, 36 & 30.2, 6.2, 39 & 42.2, 7.4, 49 \\
+Fp1 & 73.8, 3.9, 10 & 83.2, 2.6, 20 & 99.9, 2.8, 23 \\
+C3 & 86.6, 9.8, 29 & 73.2, 10.5, 34 & 57.9, 10.1, 33 \\
+\mr
+TW right & 32.0, 0.6, 25 & 28.8, 0.6, 32 & 40.2, 0.8, 48 \\
+T4 & 44.6, 5.2, 38 & 38.9, 4.0, 37 & 45.0, 5.5, 38 \\
+F8 & 48.1, 2.6, 36 & 29.6, 4.1, 45 & 40.2, 5.2, 57 \\
+Fp2 & 73.2, 6.8, 13 & 82.4, 6.2, 23 & 95.1, 4.9, 25 \\
+C4 & 93.6, 10.8, 31 & 75.9, 12.2, 34 & 60.0, 11.4, 33 \\
+\br
+\end{tabular}
+\end{table}
+
+The vessel layers have four limitations. No source labels the superficial
+Sylvian veins individually, and only the SWI density shows them. The MNI
+layers are population maps that give the location and likelihood of a vessel
+and do not give the path of the vessels of one person. The Braincharter TOF
+map is also bright on the dural sinuses and at the brain surface, so the
+Mouches and Forkert probability or the named map should be used where
+arteries must be separated from veins. The TopBrain patients were imaged for
+suspected stroke, and occluded or absent segments lower the probability of
+the affected label.
+
 \section{TUBA migration and lessons carried from the mouse case}
 \label{sec:tuba}
 TUBA (Transcranial Ultrasound Brain Atlas) is a unifying library that
@@ -1204,6 +1432,30 @@ G.~F.~Pinton, ``Migrating the 15\,MHz transcranial mouse pipeline
 from DigiMouse to the Maga (UW) 4K microCT: orientation, cavity
 extraction, and focal-prediction validation,''
 \texttt{tuba/docs/mouse/manuscript.pdf} (companion report).
+\bibitem{mouches2019}
+P.~Mouches and N.~D.~Forkert,
+``A statistical atlas of cerebral arteries generated using multi-center
+MRA datasets from healthy subjects,''
+{\em Scientific Data} {\bf 6}, 29 (2019).
+\bibitem{bernier2018}
+M.~Bernier, S.~C.~Cunnane, and K.~Whittingstall,
+``The morphology of the human cerebrovascular system,''
+{\em Human Brain Mapping} {\bf 39}(12), 4962--4975 (2018).
+\bibitem{topbrain2025}
+TopBrain 2025 challenge training data, batches 1 and 2, University
+Hospital Zurich, Zenodo record 16878417,
+\url{https://topbrain2025.grand-challenge.org}.
+\bibitem{topcow2023}
+K.~Yang et~al., ``The TopCoW challenge -- topology-aware circle of
+Willis segmentation for CT and MR angiography,'' arXiv:2312.17670.
+\bibitem{musio2025}
+F.~Musio et~al., ``Circle of Willis centerline graphs: a dataset and
+baseline algorithm'' (2025), Zenodo record 17358162.
+\bibitem{rai2013}
+A.~T.~Rai, J.~P.~Hogg, B.~Cline, and G.~Hobbs,
+``Cerebrovascular geometry in the anterior circulation: an analysis of
+diameter, length and the vessel taper,''
+{\em Journal of NeuroInterventional Surgery} {\bf 5}(4), 371--375 (2013).
 \end{thebibliography}
 
 \end{document}

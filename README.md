@@ -58,6 +58,48 @@ Six volumetric parcellations are bundled for the human pipeline
 (Harvard-Oxford, Schaefer 400/1000, AAL3, Pauli 2017 subcortex,
 Yeo-7 networks) — see [`docs/human/manuscript.pdf`](docs/human/manuscript.pdf).
 
+### Cerebral vessel layers (human)
+
+`tuba.atlases.vessels` adds arteries and veins as MNI-space layers that warp
+into the Halle skull with the same saved MNI→Halle transform as the
+parcellations, so Doppler / functional-ultrasound placements can be planned
+against vessels. Arteries and veins are always separate layers.
+
+| Layer | Source | Licence |
+|---|---|---|
+| `artery_probability`, `artery_radius`, `artery_radius_sd` | Mouches & Forkert 2019, 544 TOF-MRA subjects | CC0 |
+| `artery_density`, `vein_density` | Braincharter (Bernier 2018), TOF + SWI, 41 subjects | GPL-3.0 |
+| `named_arteries`, `named_veins` + per-segment probabilities, `vessel_targets()` | built locally from TopBrain (25 patients, CTA + MRA), not shipped | non-commercial, cite source |
+
+```bash
+python -m tuba.data.fetch_vessels                  # or --source-dir <local copies>
+PYTHONPATH=src python docs/human/build_vessel_labels.py --workers 6   # named segments (TopBrain -> MNI)
+PYTHONPATH=src python docs/human/warp_vessels.py                      # MNI -> Halle
+```
+
+```python
+from tuba.atlases import vessels
+from tuba.species import human
+p, aff = vessels.artery_probability(grid='template')       # MNI152 2009a 1 mm grid
+m1 = vessels.vessel_targets()['MCA_M1_left']               # MNI RAS mm ('M1_left' is the motor cortex); needs the local build
+place = human.place_on_skull(target_name='MCA_M1_left', scalp_site='F7')
+c, rho, dz, frame, layers = human.load_slab(
+    place['xdc_center_lps'], place['beam_dir_3d'], (0.03, 0.03, 0.06), 0.5e-3,
+    vessel_layers=['artery_probability', 'vein_density', 'L-M1'])
+```
+
+These are population maps (the Halle skull is dry): they give where a vessel is
+likely to be, not one person's vessel path. The two population atlases sit on
+different MNI152 variants, 1–2 mm from TUBA's 2009a template (measured, not
+corrected); the named segments are registered to the 2009a template directly.
+Between-patient spread of the named targets is 4–5 mm for M1 and wider for
+M2/M3 (`vessel_target_spread()`). No source labels the superficial Sylvian
+veins. Sources, licences, the alignment check and the placement table are in
+the "Cerebral vessel layers" section of
+[`docs/human/manuscript.tex`](docs/human/manuscript.tex); the QC figure is
+`docs/human/figures/fig7_vessels_on_halle.png`
+(`docs/human/make_vessel_figure.py`).
+
 ## Install
 
 Recommended: [`uv`](https://docs.astral.sh/uv/) for fast, reproducible
@@ -122,6 +164,7 @@ instructions and a drop location, then re-run to unpack.
 | `fetch_macaque.py` | MorphoSource (MCZ) | login + per-record approval |
 | `fetch_nmt.py` | AFNI / NIMH HTTP | none |
 | `fetch_human.py` | Zenodo (Kirchner 2022) | none (`HALLE_FETCH_ALL=1` for the ~10 GB projection archives) |
+| `fetch_vessels.py` | figshare (Mouches), GitHub release (Braincharter), Zenodo (TopBrain, TopCoW centrelines) | none; `--source-dir` stages from local copies; Zenodo needs a browser User-Agent (sent by the fetcher) |
 
 ### Integrity
 

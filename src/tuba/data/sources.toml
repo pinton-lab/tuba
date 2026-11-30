@@ -350,6 +350,123 @@ n_specimens = 23  # deep nuclei from 23 subjects (7T SWI); lobules from a separa
 notes = "atl-Anatom ships a discrete dseg (most-probable compartment, 34 labels) and a 4-D probseg (per-compartment probability, prob in [0,1], volume v -> label v+1). Deep cerebellar nuclei are labels 29-34 (Left/Right Dentate, Interposed, Fastigial); tuba.atlases.mni152.dentate_mask thresholds the probseg. SUIT-vs-MNI caveat: the repo also ships *_space-SUIT_* and an MNISym variant -- tuba binds the MNI files so the existing MNI->Halle SyN warp applies. The MNI grid is a 1 mm RAS volume cropped to the infratentorial FOV (origin [76,-108,-72], shape 153x103x84). Dentate centroid sanity (probseg, thr 0.5): left ~[-14.6,-60.1,-34.3] mm (0.93 cm^3), right ~[15.6,-59.5,-34.6] mm (1.07 cm^3), ~4-5 mm from the manuscript-cited [+/-12,-57,-34..-36]. sha256 pinned for all four files (dseg above, probseg/tsv/lut in companion_files) against cerebellar_atlases commit 1b62fdc, 2025-10-26. Distributed openly for research (CITATION.cff present, no SPDX LICENSE file)."
 
 # =============================================================================
+# Cerebral vessel atlases (human; MNI space unless noted)
+# =============================================================================
+# Staged by src/tuba/data/fetch_vessels.py into
+# ~/.cache/tuba/human/atlas/vessels/<dataset>/ and bound by
+# tuba.atlases.vessels. Four different licences -- keep the products apart:
+#   * mouches_forkert          CC0        (usable alone)
+#   * braincharter(+regional)  GPL-3.0    (licence of the releasing repo)
+#   * topbrain                 non-commercial, source must be cited
+#   * topcow_centerlines       CC BY-NC 4.0
+# Anything derived from TopBrain (the named-segment maps written to
+# vessels/derived_topbrain/ by docs/human/build_vessel_labels.py, and the
+# target coordinates in vessel_targets.json next to them) inherits the
+# TopBrain terms. None of it is stored in the code or the manifest:
+# tuba.atlases.vessels.vessel_targets() reads the local file. The human
+# manuscript (docs/human) prints a table of those coordinates and a figure
+# panel of the named segments, both under the TopBrain terms (see NOTICE).
+
+[atlas.vessels_mouches_forkert]
+role = "atlas_annotation"
+description = "Mouches & Forkert statistical atlas of cerebral arteries: occurrence probability, mean radius, radius SD and mean TOF image from 544 TOF-MRA subjects, MNI 0.5 mm"
+citation = "P. Mouches, N. D. Forkert. A statistical atlas of cerebral arteries generated using multi-center MRA datasets from healthy subjects. Scientific Data 6:29, 2019."
+doi = "https://doi.org/10.1038/s41597-019-0034-5"
+source_url = "https://doi.org/10.6084/m9.figshare.7026179.v1"
+blob_urls = [
+    "https://ndownloader.figshare.com/files/14460467",
+    "https://ndownloader.figshare.com/files/14475920",
+    "https://ndownloader.figshare.com/files/14460470",
+    "https://ndownloader.figshare.com/files/14460461",
+]
+license = "CC0-1.0"
+auth_required = "none"
+fetcher_script = "src/tuba/data/fetch_vessels.py"
+format = "NIfTI"
+voxel_mm = 0.5
+approx_size_gb = 1.0
+# sha256 = vesselProbabilities.nii.gz (figshare article 7026179); the other
+# three files ride along in companion_files (articles 7026185, 7026182, 7026158).
+sha256 = "a7ed98c5bf75cbd70e334325446f02db503d8a21129cff7276355e4a7ee4b919"
+companion_files = [
+    { name = "vesselRadius.nii.gz", sha256 = "b17fee70e63e69b1c24413a01cafa0b26506c384cf464ad53ef72a7378515c4f", size_mb = 19.6 },
+    { name = "vesselRadiusStd.nii.gz", sha256 = "7248320ec57f12135251d74b1c1d71104196d1d053de59880a9387628354be45", size_mb = 20.4 },
+    { name = "tofAverage.nii.gz", sha256 = "d8fecb4d9e3a53048a2720ae740e0d60fd05c42b9fd287333484afafc93d5c8b", size_mb = 186.9 },
+]
+n_specimens = 544
+notes = "Arteries only (TOF-MRA lumen). vesselProbabilities is in PERCENT (0-100; tuba.atlases.vessels.artery_probability rescales to [0,1]); vesselRadius / vesselRadiusStd in mm. Grid 364x436x364 at 0.5 mm, stored LAS, origin [90.25,-126.25,-72.25] = the FSL MNI152 (6th-generation, NLin6Asym) 0.5 mm grid; the paper says only 'the 0.5 mm isotropic MNI brain atlas' (T1 -> MNI by NiftyReg affine + free-form deformation, TOF -> T1 rigid). Measured against TUBA's MNI152 ICBM 2009a template: tofAverage registers rigidly to the NLin6Asym T1 with 0.3-0.8 mm residual and to the 2009a T1 with 1.3-1.5 mm; midline arteries sit +0.8 to +1.1 mm right of the 2009a midline. Not corrected by the loaders. The radius atlas underestimates large-artery radii (M1 peaks near 1.2 mm; averaging over misregistered lumens)."
+
+[atlas.vessels_braincharter]
+role = "atlas_annotation"
+description = "Braincharter vascular atlas: mean VED-filtered TOF (arteries) and SWI (veins) over 41 subjects, thresholded and unthresholded, MNI 0.6 mm"
+citation = "M. Bernier, S. C. Cunnane, K. Whittingstall. The morphology of the human cerebrovascular system. Human Brain Mapping 39(12):4962-4975, 2018."
+doi = "https://doi.org/10.1002/hbm.24337"
+source_url = "https://github.com/braincharter/vasculature/releases/tag/Atlas_v1.0"
+blob_urls = ["https://github.com/braincharter/vasculature/releases/download/Atlas_v1.0/Template_MNI_2018_41_subjects.zip"]
+license = "GPL-3.0"
+auth_required = "none"
+fetcher_script = "src/tuba/data/fetch_vessels.py"
+format = "NIfTI (zip)"
+voxel_mm = 0.6
+approx_size_gb = 0.07
+archive_name = "Template_MNI_2018_41_subjects.zip"
+archive_sha256 = "ba8014f0995cebabddb59571ab19e0d07ffafa69fba86373809cd335aa06ac99"
+n_specimens = 41
+notes = "GPL-3.0 is the licence of the releasing GitHub repository; the paper states only 'freely available for public use'. The fetcher extracts the four mean_Ved_{ToF,swi}_{Thresh,filt}.nii.gz maps (62 MB); the per-subject 4-D CAT_* stacks (0.4 GB) are opt-in (--all). *_Thresh = fraction of subjects with a vessel after the 50% threshold ([0,1]); *_filt = mean vesselness, arbitrary 0-1000 units. Grid 252x312x268 at 0.6 mm RAS, origin [-75.3,-110.3,-75.1] (a cropped, non-standard MNI grid; the paper says 'MNI 0.5 mm space' and names no template version; ANTs SyN). The paper reports n=42, the release is named for 41. No anatomical image ships with it, so alignment was checked vessel-to-vessel: 1.3-1.7 mm from the Mouches atlas (mostly left-right), midline vessels within 0.6 mm of TUBA's 2009a midline. CAVEAT: the TOF 'artery' map is also bright on the dural sinuses and at the brain surface. The repository also ships binaries/scripts -- TUBA uses only the NIfTI maps and executes nothing from it."
+
+[atlas.vessels_braincharter_regional]
+role = "ancillary"
+description = "Braincharter regional vascular densities: the TOF / SWI maps averaged over Harvard-Oxford, FreeSurfer, MSDL and BASC-064 regions (41 subjects)"
+citation = "M. Bernier, S. C. Cunnane, K. Whittingstall. The morphology of the human cerebrovascular system. Human Brain Mapping 39(12):4962-4975, 2018."
+doi = "https://doi.org/10.1002/hbm.24337"
+source_url = "https://github.com/braincharter/vasculature/releases/tag/Atlas_v1.0"
+blob_urls = ["https://github.com/braincharter/vasculature/releases/download/Atlas_v1.0/Regional_atlas_vasculature_41.subjects.zip"]
+license = "GPL-3.0"
+auth_required = "none"
+fetcher_script = "src/tuba/data/fetch_vessels.py"
+format = "NIfTI (zip)"
+approx_size_gb = 0.6
+archive_name = "Regional_atlas_vasculature_41.subjects.zip"
+archive_sha256 = "89f9bda08eec16dc07f14e1183ec45e8bd342214dd096f75417a851bbf8654dd"
+n_specimens = 41
+notes = "Not staged by default and not bound by tuba.atlases.vessels (opt in with `python -m tuba.data.fetch_vessels --datasets braincharter_regional`). Listed so the provenance of the local copy is recorded."
+
+[atlas.vessels_topbrain]
+role = "ancillary"
+description = "TopBrain 2025 challenge training data (batches 1+2): 25 paired CTA + MRA head angiograms with voxel labels for named arteries and veins, native scan space"
+citation = "TopBrain 2025: Segmentation Challenge for Whole Brain Vessel Anatomy (https://topbrain2025.grand-challenge.org), data owner University Hospital Zurich; cite K. Yang et al., The TopCoW Challenge -- Topology-Aware Circle of Willis Segmentation for CT and MR Angiography, arXiv:2312.17670."
+doi = "https://doi.org/10.5281/zenodo.16878417"
+source_url = "https://zenodo.org/records/16878417"
+blob_urls = ["https://zenodo.org/records/16878417/files/TopBrain_Data_Release_Batches1n2_081425.zip?download=1"]
+license = "non-commercial; source must be cited (opendata.swiss terms; commercial use needs permission of the data owner)"
+auth_required = "none"
+fetcher_script = "src/tuba/data/fetch_vessels.py"
+format = "NIfTI (zip)"
+voxel_mm = 0.45
+approx_size_gb = 2.0
+archive_name = "TopBrain_Data_Release_Batches1n2_081425.zip"
+archive_sha256 = "ab372da378067f7ca787f9c73eb0f436e74b99f7bf21b188e0bd1cbfc0ce98f9"
+n_specimens = 25
+notes = "25 patients (ids 001-027 without 009 and 019), each with a CTA and an MRA: 50 scans but 25 independent subjects. Images int16, LPS+; CTA 0.40-0.55 mm in-plane x 0.3-0.75 mm, FOV z 118-162 mm; MRA (TOF) 0.30-0.35 mm x 0.5-0.6 mm, slab only 70-149 mm thick. Label ids in itksnap_labelmap_txt/: 1-34 shared (BA, P1P2, ICA, M1, Pcom, Acom, A1A2, A3, 3rd-A2/A3, M2, M3, P3P4, VA, SCA, AICA, PICA, AChA, OA; R/L); CTA 35-40 = VoG, StS, ICVs, R/L-BVR, SSS (veins); MRA 35-42 = R/L ECA, STA, MaxA, MMA. The SAME ids 35-40 therefore mean veins on CTA and arteries on MRA -- tuba.atlases.vessels renumbers the MRA-only arteries to 41-48. Patients were imaged for suspected stroke, so some segments are occluded/absent. zenodo.org answers 403 to its API and to the default urllib User-Agent from some networks; the direct files/<name>?download=1 URL works with a browser User-Agent (what the fetcher sends). DERIVED PRODUCTS INHERIT THESE TERMS: vessels/derived_topbrain/* and tuba.atlases.vessels.VESSEL_TARGETS."
+
+[atlas.vessels_topcow_centerlines]
+role = "ancillary"
+description = "Circle-of-Willis centreline data for the TopCoW CTA + MRA scans: labelled centreline graphs and surface meshes (.vtp), node / variant / per-segment morphometric tables (.json)"
+citation = "F. Musio et al. Circle of Willis Centerline Graphs: A Dataset and Baseline Algorithm, 2025."
+doi = "https://doi.org/10.5281/zenodo.17358162"
+source_url = "https://zenodo.org/records/17358162"
+blob_urls = ["https://zenodo.org/records/17358162/files/CoW_Centerline_Data.zip?download=1"]
+license = "CC-BY-NC-4.0"
+auth_required = "none"
+fetcher_script = "src/tuba/data/fetch_vessels.py"
+format = "VTP + JSON (zip)"
+approx_size_gb = 0.55
+archive_name = "CoW_Centerline_Data.zip"
+archive_sha256 = "9df038908c6238dd4ebecfced7c73b3dbd0ed9b9c234006abb881a25513fcc57"
+n_specimens = 125
+notes = "125 patients x (CTA, MRA) = 250 scans, native scan space; file ids match TopBrain's topcow_{ct,mr}_NNN. The fetcher extracts the JSON tables (11 MB) by default; graphs + meshes (.vtp, 0.5 GB) with --all. TUBA uses cow_features (radius / length per segment) only as a morphometric cross-check of the M1 / ICA / BA radii. NOTE the TopCoW MCA / A2 / P2 segments are annotated only for ~10 mm beyond the bifurcation, so their 'length' is a labelling convention, not the anatomical segment length."
+
+# =============================================================================
 # Rat
 # =============================================================================
 

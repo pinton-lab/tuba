@@ -191,6 +191,52 @@ def sample_slab_world_mm(skull_array, skull_world_axes,
     return c_map, rho_map, dz_slab, slab_frame_dict
 
 
+def slab_points_world_mm(apex_world_mm, beam_3d, slab_size_m, dx_target_m):
+    """World-mm coordinates of every slab voxel, on exactly the grid
+    :func:`sample_slab_world_mm` uses. Returns an array of shape
+    ``(n_lat, n_elev, n_depth, 3)``."""
+    apex = np.asarray(apex_world_mm, dtype=np.float64)
+    beam, t1, t2 = slab_frame(beam_3d)
+    w_lat, w_elev, w_depth = slab_size_m
+    dx = dx_target_m
+    n_lat = int(round(w_lat / dx))
+    n_elev = int(round(w_elev / dx))
+    n_depth = int(round(w_depth / dx))
+    s_lat = np.linspace(-w_lat / 2, w_lat / 2, n_lat) * 1e3
+    s_elev = np.linspace(-w_elev / 2, w_elev / 2, n_elev) * 1e3
+    s_depth = np.linspace(0.0, w_depth, n_depth) * 1e3
+    return (apex[None, None, None, :]
+            + s_lat[:, None, None, None] * t1[None, None, None, :]
+            + s_elev[None, :, None, None] * t2[None, None, None, :]
+            + s_depth[None, None, :, None] * beam[None, None, None, :])
+
+
+def sample_volume_in_slab(array, world_axes, apex_world_mm, beam_3d,
+                          slab_size_m, dx_target_m, method='linear',
+                          fill_value=0.0):
+    """Sample an auxiliary volume (an atlas layer already in the
+    subject's world frame -- a parcellation, a vessel probability map)
+    on the same beam-aligned grid as the acoustic slab.
+
+    ``method='linear'`` for continuous layers, ``'nearest'`` for label
+    volumes. Points outside the volume get ``fill_value``. Returns an
+    ``(n_lat, n_elev, n_depth)`` array aligned voxel-for-voxel with the
+    ``c_map`` / ``rho_map`` of :func:`sample_slab_world_mm` called with
+    the same apex, beam, size and pitch.
+    """
+    pts = slab_points_world_mm(apex_world_mm, beam_3d, slab_size_m,
+                               dx_target_m)
+    interp = RegularGridInterpolator(
+        world_axes, array, method=method, bounds_error=False,
+        fill_value=fill_value)
+    out = np.empty(pts.shape[:3], dtype=array.dtype if method == 'nearest'
+                   else np.float32)
+    for kz in range(pts.shape[2]):          # depth slices bound memory
+        out[:, :, kz] = interp(pts[:, :, kz].reshape(-1, 3)).reshape(
+            pts.shape[:2])
+    return out
+
+
 def load_slab(cache_path, apex_world_mm, beam_3d,
               slab_size_m, dx_target_m,
               ramp: IntensityToAcousticRamp,

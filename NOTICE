@@ -109,6 +109,34 @@ Cerebellum — cross-species, in MNI152 space
     "A probabilistic atlas of the human cerebellum." NeuroImage 46(1):39-46
     (2009).   License: open (terms unstated).
 
+Human — cerebral vessel atlases (MNI152 space unless noted)
+  KEEP THESE APART: four different licences. Products derived from a dataset
+  inherit its terms. The named-segment maps and the vessel target
+  coordinates are derived from TopBrain. They are built on the user's machine
+  (docs/human/build_vessel_labels.py) and are not distributed with this
+  repository, so the MIT licence covers the code only. The human manuscript
+  (docs/human) reports a table of those coordinates and a figure panel of the
+  named segments, both under the TopBrain terms.
+  Statistical atlas of cerebral arteries (probability, radius, mean TOF) —
+    P. Mouches, N. D. Forkert. "A statistical atlas of cerebral arteries
+    generated using multi-center MRA datasets from healthy subjects."
+    Sci. Data 6:29 (2019).  doi:10.1038/s41597-019-0034-5   License: CC0.
+  Braincharter vascular atlas (mean TOF arteries + SWI veins) —
+    M. Bernier, S. C. Cunnane, K. Whittingstall. "The morphology of the human
+    cerebrovascular system." Hum. Brain Mapp. 39(12):4962-4975 (2018).
+    doi:10.1002/hbm.24337   License: GPL-3.0 (licence of the releasing
+    repository, github.com/braincharter/vasculature).
+  TopBrain 2025 challenge data (25 paired CTA + MRA with vessel labels) —
+    University Hospital Zurich; https://topbrain2025.grand-challenge.org,
+    zenodo.org/records/16878417; cite K. Yang et al., "The TopCoW Challenge --
+    Topology-Aware Circle of Willis Segmentation for CT and MR Angiography,"
+    arXiv:2312.17670.   License: NON-COMMERCIAL; source must be cited;
+    commercial use requires permission of the data owner.
+  Circle of Willis centreline data (TopCoW) —
+    F. Musio et al. "Circle of Willis Centerline Graphs: A Dataset and
+    Baseline Algorithm" (2025).  zenodo.org/records/17358162
+    License: CC BY-NC 4.0 (NON-COMMERCIAL).
+
 Rat — Waxholm Space, Sprague Dawley
   WHS SD rat T2*-weighted template (39 um) —
     E. A. Papp, T. B. Leergaard, E. Calabrese, G. A. Johnson, J. G. Bjaalie.
