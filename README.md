@@ -70,6 +70,7 @@ against vessels. Arteries and veins are always separate layers.
 | `artery_probability`, `artery_radius`, `artery_radius_sd` | Mouches & Forkert 2019, 544 TOF-MRA subjects | CC0 |
 | `artery_density`, `vein_density` | Braincharter (Bernier 2018), TOF + SWI, 41 subjects | GPL-3.0 |
 | `named_arteries`, `named_veins` + per-segment probabilities, `vessel_targets()` | built locally from TopBrain (25 patients, CTA + MRA), not shipped | non-commercial, cite source |
+| one person's whole arterial tree (`tuba.atlases.brava`, `human.brava_tree_in_halle`) | BraVa (Wright 2013), 61 hand-traced adults, placed in MNI through Bravissima (Herron 2017), 41 with consistent sides | attribution (cite both) |
 
 ```bash
 python -m tuba.data.fetch_vessels                  # or --source-dir <local copies>
@@ -87,6 +88,17 @@ c, rho, dz, frame, layers = human.load_slab(
     place['xdc_center_lps'], place['beam_dir_3d'], (0.03, 0.03, 0.06), 0.5e-3,
     vessel_layers=['artery_probability', 'vein_density', 'L-M1'])
 ```
+
+BraVa adds single subjects' full trees (about 7 m of artery each, out to the
+brain surface, radius per point, tagged by tree: anterior / middle / posterior
+cerebral, left / right, plus the circle of Willis and carotids). Stage with
+`python -m tuba.data.fetch_vessels --datasets brava bravissima --source-dir <dir>`
+(the Bravissima zip needs a browser download from NITRC: licence page), then
+`human.brava_tree_in_halle('BH0036')`. Each traced tree is fitted onto the
+subject's own Bravissima map (affine, then a smooth refinement onto the map); the
+two maps the authors flipped are dropped. "Usable" (41) means the map's sides are
+consistent, not that the tree fits the Halle skull: a stranger's tree can touch
+its inner table. Trees come out in the same frame as TUBA's other layers.
 
 These are population maps (the Halle skull is dry): they give where a vessel is
 likely to be, not one person's vessel path. The two population atlases sit on
@@ -164,7 +176,7 @@ instructions and a drop location, then re-run to unpack.
 | `fetch_macaque.py` | MorphoSource (MCZ) | login + per-record approval |
 | `fetch_nmt.py` | AFNI / NIMH HTTP | none |
 | `fetch_human.py` | Zenodo (Kirchner 2022) | none (`HALLE_FETCH_ALL=1` for the ~10 GB projection archives) |
-| `fetch_vessels.py` | figshare (Mouches), GitHub release (Braincharter), Zenodo (TopBrain, TopCoW centrelines) | none; `--source-dir` stages from local copies; Zenodo needs a browser User-Agent (sent by the fetcher) |
+| `fetch_vessels.py` | figshare (Mouches), GitHub release (Braincharter), Zenodo (TopBrain, TopCoW centrelines), cng.gmu.edu (BraVa), NITRC (Bravissima) | none; `--source-dir` stages from local copies; Zenodo needs a browser User-Agent (sent by the fetcher); Bravissima needs a browser download (NITRC licence page) |
 
 ### Integrity
 

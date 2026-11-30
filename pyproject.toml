@@ -36,7 +36,7 @@ where = ["src"]
 include = ["tuba*"]
 
 [tool.setuptools.package-data]
-tuba = ["data/*.toml"]
+tuba = ["data/*.toml", "data/*.sha256"]
 
 [tool.ruff]
 line-length = 100
