@@ -55,6 +55,7 @@ from tuba.core import (placement as plc, slab, surface as surf, warp,
 from tuba.core.slab import IntensityToAcousticRamp
 from tuba.io.nrrd import read_nrrd
 from tuba.atlases.mni152 import MNI152
+from tuba.atlases import vessels as _vessels
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -335,7 +336,9 @@ def place_on_skull(target_name=None, target_mni_ras=None,
     target_name : str, optional
         Atlas target name from
         :data:`tuba.atlases.mni152.ANATOMICAL_TARGETS_MNI` (e.g.
-        ``'S1_left'``). Mutually exclusive with ``target_mni_ras``.
+        ``'S1_left'``) or a named vessel target from
+        :func:`tuba.atlases.vessels.vessel_targets` (e.g.
+        ``'MCA_M1_left'``; note ``'M1_left'`` is the motor cortex). Mutually exclusive with ``target_mni_ras``.
     target_mni_ras : (3,) array-like, optional
         Explicit MNI RAS coord.
     scalp_site : str, optional
@@ -358,7 +361,25 @@ def place_on_skull(target_name=None, target_mni_ras=None,
         suffix.
     """
     if target_name is not None and target_mni_ras is None:
-        target_mni_ras = ATLAS.target_ras(target_name)
+        try:
+            target_mni_ras = ATLAS.target_ras(target_name)
+        except KeyError:
+            # named large-vessel targets (tuba.atlases.vessels), e.g.
+            # 'MCA_M1_left', 'MCA_M1_left_proximal', 'L-M1'. Anatomical
+            # names win: 'M1_left' is the motor cortex.
+            try:
+                target_mni_ras = _vessels.target_ras(target_name)
+            except KeyError:
+                raise KeyError(
+                    f'Unknown target {target_name!r}: not an anatomical '
+                    f'target (tuba.atlases.mni152) nor a vessel target '
+                    f'(tuba.atlases.vessels.vessel_targets)') from None
+            except FileNotFoundError as e:
+                # vessel targets are built locally, not shipped
+                raise KeyError(
+                    f'Unknown target {target_name!r}: not an anatomical '
+                    f'target (tuba.atlases.mni152). Vessel targets are '
+                    f'not built on this machine. {e}') from None
     if target_mni_ras is None:
         raise ValueError('Need target_name or target_mni_ras')
     if scalp_site is not None and scalp_mni_ras is None:
@@ -404,7 +425,7 @@ def place_on_skull(target_name=None, target_mni_ras=None,
 # Slab loader
 # ---------------------------------------------------------------------------
 def load_slab(apex_world_mm, beam_3d, slab_size_m, dx_target_m,
-              nrrd_path=None, chatter=True):
+              nrrd_path=None, chatter=True, vessel_layers=None):
     """Extract a beam-aligned slab from the Halle NRRD at native
     0.125 mm resolution.
 
@@ -412,6 +433,13 @@ def load_slab(apex_world_mm, beam_3d, slab_size_m, dx_target_m,
     (TUBA convention; see module docstring). Returns
     ``(c_map, rho_map, dz_slab, frame)`` matching the legacy
     ``skull_slab_3d.load_skull_slab_3d`` shape.
+
+    ``vessel_layers`` (optional) is a list of vessel-layer keys from
+    :data:`tuba.atlases.vessels.LAYERS` and/or named segments (e.g.
+    ``['artery_probability', 'vein_density', 'L-M1']``). When given, a
+    fifth element is returned: a dict ``name -> array`` sampled on the
+    same slab grid as ``c_map`` (see :func:`load_vessel_slab`). The
+    default return is unchanged.
     """
     if nrrd_path is None:
         nrrd_path = NRRD_PATH
@@ -425,7 +453,7 @@ def load_slab(apex_world_mm, beam_3d, slab_size_m, dx_target_m,
         np.arange(data.shape[1]) * (+voxel_mm),
         np.arange(data.shape[2]) * (+voxel_mm),
     )
-    return slab.sample_slab_world_mm(
+    out = slab.sample_slab_world_mm(
         skull_array=data.astype(np.float32),
         skull_world_axes=axes_world_mm,
         apex_world_mm=apex_world_mm, beam_3d=beam_3d,
@@ -435,6 +463,150 @@ def load_slab(apex_world_mm, beam_3d, slab_size_m, dx_target_m,
         cavity_infill=None,
         verbose=chatter,
     )
+    if vessel_layers is None:
+        return out
+    layers = {name: load_vessel_slab(name, apex_world_mm, beam_3d,
+                                     slab_size_m, dx_target_m)
+              for name in vessel_layers}
+    return (*out, layers)
+
+
+# ---------------------------------------------------------------------------
+# Vessel layers (MNI -> Halle through the saved forward transform)
+# ---------------------------------------------------------------------------
+def vessel_layer_in_halle_path(key):
+    """Path of a vessel layer warped onto the Halle 1 mm grid (written
+    by :func:`warp_vessels_to_halle`)."""
+    return os.path.join(REG_DIR, _vessels.halle_layer_filename(key))
+
+
+def _read_fwd_transforms():
+    with open(FWD_TXT_PATH) as f:
+        return [ln.strip() for ln in f if ln.strip()]
+
+
+def warp_vessels_to_halle(keys=None, force=False, verbose=True):
+    """Warp the MNI vessel layers into Halle skull space with the
+    saved MNI -> Halle forward transform (the same ``ants_syn_forward``
+    list ``docs/human/warp_atlases.py`` applies to the parcellations;
+    the registration is not re-derived).
+
+    Continuous layers are resampled linearly, label layers with
+    ``genericLabel``. Also warps the per-segment probability stacks of
+    the named arteries / veins when they have been built. Arteries and
+    veins stay in separate files. Returns ``{name: path}``; layers
+    whose MNI source is not staged are skipped with a message.
+    """
+    import ants
+    import nibabel as nib
+    fwd = _read_fwd_transforms()
+    fixed = ants.image_read(HALLE_CT_1MM)
+    ref_aff = nib.load(HALLE_CT_1MM).affine
+    out = {}
+    for key in (keys or list(_vessels.LAYERS)):
+        layer = _vessels.get_layer(key)
+        dst = vessel_layer_in_halle_path(key)
+        if os.path.exists(dst) and not force:
+            out[key] = dst
+            continue
+        if not os.path.exists(layer.path):
+            if verbose:
+                print(f'  SKIP {key}: {layer.path} missing '
+                      f'(run {layer.producer})')
+            continue
+        moving = ants.image_read(layer.path)
+        warped = ants.apply_transforms(
+            fixed=fixed, moving=moving, transformlist=fwd,
+            interpolator='genericLabel' if layer.labelled else 'linear')
+        arr = warped.numpy()
+        if layer.labelled:
+            arr = np.rint(arr).astype(np.uint8)
+        else:
+            arr = (arr * layer.scale).astype(np.float32)
+        nib.save(nib.Nifti1Image(arr, ref_aff), dst)
+        out[key] = dst
+        if verbose:
+            print(f'  {key} ({layer.kind}) -> {dst}')
+    if keys is None:
+        for kind, rel in _vessels.NAMED_PROB_FILES.items():
+            src = os.path.join(_vessels.vessel_dir(), rel)
+            dst = os.path.join(
+                REG_DIR, _vessels.halle_segment_prob_filename(kind))
+            name = f'named_{kind}_prob'
+            if os.path.exists(dst) and not force:
+                out[name] = dst
+                continue
+            if not os.path.exists(src):
+                if verbose:
+                    print(f'  SKIP {name}: {src} missing '
+                          f'(run docs/human/build_vessel_labels.py)')
+                continue
+            img = nib.load(src)
+            ref = ants.image_read(_vessels.get_layer(
+                'named_arteries' if kind == 'artery'
+                else 'named_veins').path)
+            vols = []
+            for i in range(img.shape[3]):
+                mov = ref.new_image_like(np.asanyarray(
+                    img.dataobj[..., i], dtype=np.float32))
+                vols.append(ants.apply_transforms(
+                    fixed=fixed, moving=mov, transformlist=fwd,
+                    interpolator='linear').numpy().astype(np.float32))
+            nib.save(nib.Nifti1Image(np.stack(vols, -1), ref_aff), dst)
+            out[name] = dst
+            if verbose:
+                print(f'  {name} ({img.shape[3]} segments) -> {dst}')
+    return out
+
+
+def load_vessel_layer_in_halle(name):
+    """Load a vessel layer on the Halle 1 mm grid.
+
+    ``name`` is a layer key (``'artery_probability'``, ``'vein_density'``,
+    ``'named_arteries'``, ...) or a named segment (``'L-M1'``,
+    ``'SSS'``), which returns that segment's probability.
+    Returns ``(array, world_axes, is_label)`` with ``world_axes`` in
+    Halle RAS world-mm.
+    """
+    import nibabel as nib
+    if name in _vessels.LAYERS:
+        path = vessel_layer_in_halle_path(name)
+        idx = None
+        is_label = _vessels.LAYERS[name].labelled
+    else:
+        sid = _vessels.segment_id(name)
+        kind, idx = _vessels._prob_volume_index(sid)
+        path = os.path.join(
+            REG_DIR, _vessels.halle_segment_prob_filename(kind))
+        is_label = False
+    if not os.path.exists(path):
+        raise FileNotFoundError(
+            f'{path} not found. Stage the MNI layers '
+            f'(python -m tuba.data.fetch_vessels; for named segments also '
+            f'docs/human/build_vessel_labels.py) and run '
+            f'tuba.species.human.warp_vessels_to_halle() '
+            f'(or docs/human/warp_vessels.py).')
+    img = nib.load(path)
+    arr = (np.asanyarray(img.dataobj) if idx is None
+           else np.asanyarray(img.dataobj[..., idx]))
+    arr = arr.astype(np.uint8 if is_label else np.float32)
+    return arr, fr.affine_world_axes(arr.shape, img.affine), is_label
+
+
+def load_vessel_slab(name, apex_world_mm, beam_3d, slab_size_m,
+                     dx_target_m):
+    """Sample a vessel layer on the beam-aligned slab grid, voxel for
+    voxel with the ``c_map`` / ``rho_map`` that :func:`load_slab`
+    returns for the same apex, beam, size and pitch.
+
+    The layers are population maps on a 1 mm grid (the Halle skull has
+    no vessels of its own); sampling them at the 0.125 mm slab pitch
+    interpolates, it does not add resolution.
+    """
+    arr, axes, is_label = load_vessel_layer_in_halle(name)
+    return slab.sample_volume_in_slab(
+        arr, axes, apex_world_mm, beam_3d, slab_size_m, dx_target_m,
+        method='nearest' if is_label else 'linear', fill_value=0)
 
 
 # ---------------------------------------------------------------------------
@@ -446,6 +618,8 @@ if __name__ == '__main__':
         extract_outer_bone_surface()
     elif len(sys.argv) > 1 and sys.argv[1] == 'register':
         register_to_atlas()
+    elif len(sys.argv) > 1 and sys.argv[1] == 'vessels':
+        warp_vessels_to_halle()
     elif len(sys.argv) > 1 and sys.argv[1] == 'place':
         target = sys.argv[2] if len(sys.argv) > 2 else 'S1_left'
         scalp = sys.argv[3] if len(sys.argv) > 3 else 'CP3'
@@ -454,4 +628,4 @@ if __name__ == '__main__':
         print(json.dumps(p, indent=2))
     else:
         print('Usage: python -m tuba.species.human '
-              '{surface|register|place [target] [scalp_site]}')
+              '{surface|register|vessels|place [target] [scalp_site]}')
