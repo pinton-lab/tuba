@@ -301,6 +301,13 @@ def apply_transforms_to_points_atlas_to_subject_intensity(
     inv = load_inv_txt(reg_dir, prefix, inv_txt_path=inv_txt_path)
     pts = np.atleast_2d(np.asarray(points_atlas_lps, dtype=np.float64))
     df_in = pd.DataFrame({'x': pts[:, 0], 'y': pts[:, 1], 'z': pts[:, 2]})
+    # ANTsPy inverts the affine on its own only for an exact
+    # [affine.mat, warp] pair; a list wrapped in x mirrors (human,
+    # issue #11) needs the flags spelled out. The mirrors are their own
+    # inverse, so every .mat is inverted.
+    which = None
+    if any(os.path.basename(t) == 'flip_x.mat' for t in inv):
+        which = [t.endswith('.mat') for t in inv]
     df_out = ants.apply_transforms_to_points(
-        dim=3, points=df_in, transformlist=inv)
+        dim=3, points=df_in, transformlist=inv, whichtoinvert=which)
     return df_out[['x', 'y', 'z']].to_numpy()

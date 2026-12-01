@@ -229,7 +229,7 @@ def _extents_for_affine(arr, aff):
     where ``left`` is the world coordinate of the image's left edge
     (== data column 0) and ``right`` is the right edge
     (== data column n_cols-1). For affines with negative axis-0 sign
-    (e.g. Halle's ``diag(-vox, +vox, +vox)``), left > right -- this
+    (e.g. the pre-#11 Halle ``diag(-vox, +vox, +vox)``), left > right -- this
     correctly gives the radiological convention (patient-R on screen-
     left, i.e. world x=0 on the left) because data column 0 is
     physically at the +x end of the volume.
