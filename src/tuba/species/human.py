@@ -593,6 +593,25 @@ def load_vessel_layer_in_halle(name):
     return arr, fr.affine_world_axes(arr.shape, img.affine), is_label
 
 
+def brava_tree_in_halle(subject, refine_to_map=True):
+    """One BraVa subject's traced arterial tree on the Halle skull.
+
+    :func:`tuba.atlases.brava.tree_in_mni` places the traced tree in MNI
+    (affine + smooth refinement onto the subject's Bravissima map); the
+    points then go through :func:`mni_ras_to_halle_ras`, the same saved
+    MNI -> Halle registration the parcellations and vessel layers use.
+    Returns the :func:`~tuba.atlases.brava.tree_in_mni` dict with
+    ``tree.points`` in Halle RAS world-mm (radii unchanged, in the
+    subject's own mm).
+    """
+    from tuba.atlases import brava
+    out = brava.tree_in_mni(subject, refine_to_map=refine_to_map)
+    t = out['tree']
+    out['tree'] = brava.Tree(np.asarray(mni_ras_to_halle_ras(t.points)),
+                             t.radius, t.code, t.parent)
+    return out
+
+
 def load_vessel_slab(name, apex_world_mm, beam_3d, slab_size_m,
                      dx_target_m):
     """Sample a vessel layer on the beam-aligned slab grid, voxel for

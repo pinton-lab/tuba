@@ -466,6 +466,42 @@ archive_sha256 = "9df038908c6238dd4ebecfced7c73b3dbd0ed9b9c234006abb881a25513fcc
 n_specimens = 125
 notes = "125 patients x (CTA, MRA) = 250 scans, native scan space; file ids match TopBrain's topcow_{ct,mr}_NNN. The fetcher extracts the JSON tables (11 MB) by default; graphs + meshes (.vtp, 0.5 GB) with --all. TUBA uses cow_features (radius / length per segment) only as a morphometric cross-check of the M1 / ICA / BA radii. NOTE the TopCoW MCA / A2 / P2 segments are annotated only for ~10 mm beyond the bifurcation, so their 'length' is a labelling convention, not the anatomical segment length."
 
+[atlas.vessels_brava]
+role = "atlas_annotation"
+description = "BraVa: hand-traced arterial trees of 61 healthy adults (3 T TOF-MRA, 620 um isotropic): centreline points with radius, tagged by tree (circle of Willis + carotids; left/right anterior, middle, posterior cerebral arteries), SWC, native scan frame"
+citation = "S. N. Wright, P. Kochunov, F. Mut, M. Bergamino, K. M. Brown, J. C. Mazziotta, A. W. Toga, J. R. Cebral, G. A. Ascoli. Digital reconstruction and morphometric analysis of human brain arterial vasculature from magnetic resonance angiography. NeuroImage 82:170-181, 2013. Data: http://cng.gmu.edu/brava"
+doi = "https://doi.org/10.1016/j.neuroimage.2013.05.089"
+source_url = "http://cng.gmu.edu/brava"
+blob_urls = ["http://cng.gmu.edu/brava/files/file_swc_color/"]
+license = "attribution: cite http://cng.gmu.edu/brava and Wright et al. 2013 (terms_of_use.php; no standard licence name)"
+auth_required = "none"
+fetcher_script = "src/tuba/data/fetch_vessels.py"
+format = "SWC (text)"
+approx_size_gb = 0.011
+# sha256 pins src/tuba/data/brava_swc_color.sha256, which lists the
+# sha256 of each of the 61 tree files (downloaded 2026-11-30).
+sha256 = "3e5918c0cdafc65cf59d93490834796a654d4bdb462d6f511c0fc089400a83e3"
+n_specimens = 61
+notes = "Paper (methods): 61 healthy right-handed volunteers (36 F / 25 M, 31.2 +- 10.7 y, 19-64) recruited through the International Consortium for Brain Mapping, scanned at the Research Imaging Institute, UT Health Science Center San Antonio (Siemens Trio 3 T, 3-D TOF, 620 um isotropic); IRB-approved, written informed consent. Traced by one person with the Neuron_Morpho ImageJ plugin, one binary tree per subject from the first visible point of the basilar artery (anterior communicating arteries excluded). Radius in 0.31 mm steps (half the voxel). SWC tags in file_swc_color: 0 circle + carotids, 2/5 ACA, 3/4 MCA, 6/7 PCA (left/right from tuba.atlases.brava). The SWC frame is the scan's voxel frame scaled to mm and is MIRRORED relative to MNI (the subject-by-subject affine onto the Bravissima maps has a negative determinant for all 41 usable subjects); neither the paper nor the site states the convention, and the angiogram archive linked from the site (mdbrain.org mra_brains.tar) is gone (404), so left/right comes from the Bravissima maps. The site's bulk swc_files.zip answers 403; the per-file URLs work. Set8 / Set9 / BH0008 have no Bravissima map."
+
+[atlas.vessels_bravissima]
+role = "atlas_annotation"
+description = "Bravissima: the BraVa trees of 43 subjects as MNI152 1 mm NIfTI maps (tree code, radius, distance from the circle of Willis, branch points) + group maps"
+citation = "T. J. Herron, N. Dronkers, A. U. Turken. BraVa cerebral artery database converted to NIFTI MRI format. F1000Research 6:1080, 2017 (poster, OHBM 2017; not peer reviewed). nitrc.org/projects/bravissima. Cite BraVa (Wright et al. 2013 + cng.gmu.edu/brava) with it."
+doi = "https://doi.org/10.7490/f1000research.1114378.1"
+source_url = "https://www.nitrc.org/projects/bravissima"
+blob_urls = ["https://www.nitrc.org/frs/download.php/10589/OHBM2017Spm.zip"]
+license = "attribution: cite BraVa (cng.gmu.edu/brava + Wright et al. 2013) and nitrc.org/projects/bravissima (NITRC download page and README_43_2017.txt; no standard licence name)"
+auth_required = "click-through licence page on NITRC: download in a browser, stage with --source-dir"
+fetcher_script = "src/tuba/data/fetch_vessels.py"
+format = "NIfTI (zip, with a zip inside)"
+voxel_mm = 1.0
+approx_size_gb = 0.035
+archive_name = "OHBM2017Spm.zip"
+archive_sha256 = "a90f65a08fa141973d94edf55a03c630b9dafe45d03fb3ffee0292b373898a79"
+n_specimens = 43
+notes = "Grid 181 x 217 x 181 at 1 mm, stored LAS, origin (90, -126, -72): the SPM / FSL MNI152 1 mm grid; template SPM8 T1 (not TUBA's 2009a). Per-subject maps (Brava43Subs.zip inside): srcg = tree code (1 circle + carotids, 2/3/6 left ACA/MCA/PCA, 4/5/7 right MCA/ACA/PCA; key from the authors' norman.m), srcr = radius mm, srcd = distance from the circle mm; NaN background. Method (poster + norman.m): each angiogram normalized to MNI with SPM8 (affine, reg 1, 2 mm sampling), the tree placed by hand, then deformed onto the subject's own normalized angiogram (local block search up to 7 mm, 10 mm blocks on an 8 mm grid, DCT-smoothed); 43 of 55 judged good by eye. The per-subject maps of the two subjects the authors flipped (subjectsF.txt 'F': BG0022, BH0005) keep the original tree codes on a mirrored image, so their left codes sit on the right; tuba.atlases.brava drops them. The README's line 'all 58 subject' under BravaDist43 is copied from the 58-subject release. A hand-normalized 58-subject release (OHBM2017Hand.zip, sha256 be64acc5155324880bac53f1beab045f20f5259ea985e824e508313c7a2aff58, 256^3 grid at about 1.0 x 1.05 x 1.2 mm, 'approximate MNI') is not used. Offset between the SPM8 T1 template and TUBA's 2009a template: not measured in TUBA. (Outside TUBA, in the functional-targeting-p4-1 project, the 41 placed trunks sat 2.7-3.9 mm (median per segment) from TopBrain-derived named segments on the Halle skull, about 1 mm lower on average and the posterior cerebral 2.4-2.8 mm lower; template difference and cohort difference are not separated.)"
+
 # =============================================================================
 # Rat
 # =============================================================================

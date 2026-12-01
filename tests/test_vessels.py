@@ -265,7 +265,9 @@ def test_fetcher_urls_and_hashes_match_manifest():
            'braincharter': 'atlas.vessels_braincharter',
            'braincharter_regional': 'atlas.vessels_braincharter_regional',
            'topbrain': 'atlas.vessels_topbrain',
-           'topcow_centerlines': 'atlas.vessels_topcow_centerlines'}
+           'topcow_centerlines': 'atlas.vessels_topcow_centerlines',
+           'brava': 'atlas.vessels_brava',
+           'bravissima': 'atlas.vessels_bravissima'}
     assert set(fv.DATASETS) == set(key)
     for ds, items in fv.DATASETS.items():
         s = data.get(key[ds])

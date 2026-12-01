@@ -136,6 +136,20 @@ Human — cerebral vessel atlases (MNI152 space unless noted)
     F. Musio et al. "Circle of Willis Centerline Graphs: A Dataset and
     Baseline Algorithm" (2025).  zenodo.org/records/17358162
     License: CC BY-NC 4.0 (NON-COMMERCIAL).
+  BraVa traced arterial trees (61 healthy adults, 3 T TOF-MRA) —
+    S. N. Wright, P. Kochunov, F. Mut, M. Bergamino, K. M. Brown,
+    J. C. Mazziotta, A. W. Toga, J. R. Cebral, G. A. Ascoli. "Digital
+    reconstruction and morphometric analysis of human brain arterial
+    vasculature from magnetic resonance angiography." NeuroImage 82:170-181
+    (2013). doi:10.1016/j.neuroimage.2013.05.089   Data: http://cng.gmu.edu/brava
+    License: attribution (cite the site and the paper; no standard licence
+    name). Not distributed with this repository.
+  Bravissima: the BraVa trees in MNI152 space (43 subjects) —
+    T. J. Herron, N. Dronkers, A. U. Turken. "BraVa cerebral artery database
+    converted to NIFTI MRI format." F1000Research 6:1080 (2017), poster,
+    doi:10.7490/f1000research.1114378.1; nitrc.org/projects/bravissima
+    License: attribution (cite BraVa as above and the Bravissima project).
+    Not distributed with this repository.
 
 Rat — Waxholm Space, Sprague Dawley
   WHS SD rat T2*-weighted template (39 um) —
