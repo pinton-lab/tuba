@@ -19,21 +19,27 @@ mouse Maga and macaque pipelines in three ways:
    skull normal. The vertex picked is the one whose inward-normal
    line passes closest to the target.
 
-Coordinate-frame migration
---------------------------
-The legacy human pipeline returns placement coords in
-**NRRD-voxel-mm** (origin at NRRD voxel (0, 0, 0), axes
-(+i, +j, +k) = (+L, +A, +S) since the Halle NRRD is stored in LAS
-voxel order despite the LPS header tag -- see
-:mod:`tuba.species.human` constants below).
+Coordinate frame (corrected, issue #11)
+---------------------------------------
+The Halle NRRD is stored **RAS**: (+i, +j, +k) = (+R, +A, +S). Its
+header says LPS, which is the RAS volume turned 180 deg about the
+vertical axis (the face is at +j, the vertex at +k), and the data
+descriptor (Kirchner 2022, README section 2) puts "a small trepanation
+in the right parietal bone": that healed hole is in the high-i half.
+Earlier TUBA read the storage as LAS (``diag(-vox, +vox, +vox)``), a
+mirror image of the skull; all left/right labels on it were swapped.
 
-TUBA migrates this to **Halle RAS world** = NIfTI RAS derived from
-``halle_affine_to_ras = diag(-vox, +vox, +vox)``:
+**Halle RAS world** = NIfTI RAS from
+``halle_affine_to_ras = diag(+vox, +vox, +vox)``, origin at the NRRD
+corner, which is also the legacy **NRRD-voxel-mm** frame (index x vox),
+so the two now coincide.
 
-* TUBA Halle RAS x = -NRRD x   (since NRRD axis 0 is patient-L, TUBA
-                                 RAS +x is patient-R)
-* TUBA Halle RAS y = +NRRD y   (both anterior)
-* TUBA Halle RAS z = +NRRD z   (both superior)
+Registrations fitted in the old mirrored frame stay valid: the MNI
+2009a symmetric template makes the mirrored fit the true fit seen in a
+mirror, so :mod:`tuba.species.human_fix_frame` wraps the saved
+transforms in two x mirrors (one on the MNI side, one on the Halle
+side) instead of re-registering. Caches still in the old frame are
+refused (:func:`check_halle_frame`).
 
 The species' "world-mm" origin is therefore the NRRD corner (NOT the
 bone centroid). This relaxes TUBA's strict "bone-centroid origin"
@@ -129,6 +135,11 @@ SYN_PREFIX = 'ants_syn'   # legacy prefix: ants_syn_forward.txt / ants_syn_inver
 # template; pass these explicit paths to tuba.core.warp helpers.
 FWD_TXT_PATH = os.path.join(REG_DIR, 'ants_syn_forward.txt')
 INV_TXT_PATH = os.path.join(REG_DIR, 'ants_syn_inverse.txt')
+# x mirror (ANTs affine, its own inverse) that human_fix_frame adds on
+# both ends of a registration fitted in the old mirrored frame.
+FLIP_X_MAT = os.path.join(REG_DIR, 'flip_x.mat')
+FRAME_MARKER = os.path.join(REG_DIR, 'halle_frame.json')
+FIX_COMMAND = 'python -m tuba.species.human_fix_frame'
 
 
 # ---------------------------------------------------------------------------
@@ -137,37 +148,53 @@ INV_TXT_PATH = os.path.join(REG_DIR, 'ants_syn_inverse.txt')
 def halle_affine_to_ras(voxel_mm):
     """4x4 affine: Halle storage voxel index -> RAS world mm.
 
-    The Halle NRRD is stored in LAS voxel order (+i = L, +j = A,
-    +k = S). The NIfTI affine that maps this to anatomically-correct
-    RAS world coords is ``diag(-vox, +vox, +vox)`` with zero origin.
+    The Halle NRRD is stored in RAS voxel order (+i = R, +j = A,
+    +k = S; see the module docstring and issue #11), so the affine is
+    ``diag(+vox, +vox, +vox)`` with zero origin.
     """
-    return np.diag([-voxel_mm, voxel_mm, voxel_mm, 1.0])
+    return np.diag([voxel_mm, voxel_mm, voxel_mm, 1.0])
 
 
 def nrrd_voxel_mm_to_halle_ras(nrrd_xyz):
     """Legacy NRRD-voxel-mm -> TUBA Halle RAS world mm.
 
-    NRRD-voxel-mm = (+i*vox, +j*vox, +k*vox); TUBA Halle RAS =
-    (-i*vox, +j*vox, +k*vox). Migration is a sign flip on x.
+    Both are (+i*vox, +j*vox, +k*vox) since the frame correction
+    (issue #11): the identity, kept for callers carrying legacy coords.
     """
     arr = np.atleast_2d(np.asarray(nrrd_xyz, dtype=np.float64))
-    out = np.column_stack([-arr[:, 0], arr[:, 1], arr[:, 2]])
+    out = arr.copy()
     return out[0] if arr.shape[0] == 1 else out
 
 
 def halle_ras_to_nrrd_voxel_mm(halle_ras_xyz):
-    """TUBA Halle RAS world mm -> legacy NRRD-voxel-mm. Inverse of
-    :func:`nrrd_voxel_mm_to_halle_ras`."""
+    """TUBA Halle RAS world mm -> legacy NRRD-voxel-mm (the identity;
+    inverse of :func:`nrrd_voxel_mm_to_halle_ras`)."""
     arr = np.atleast_2d(np.asarray(halle_ras_xyz, dtype=np.float64))
-    out = np.column_stack([-arr[:, 0], arr[:, 1], arr[:, 2]])
+    out = arr.copy()
     return out[0] if arr.shape[0] == 1 else out
 
 
-def _halle_lps_to_halle_ras(halle_lps):
-    """ANTs LPS world for the Halle NIfTI -> TUBA Halle RAS.
+def check_halle_frame():
+    """Refuse cached Halle files written in the old mirrored frame.
 
-    From affine ``diag(-vox, +vox, +vox)``: NIfTI RAS = (-i*vox,
-    +j*vox, +k*vox); LPS = (+i*vox, -j*vox, +k*vox). So
+    Old caches identify themselves by ``halle_ct_1mm.nii.gz`` with a
+    negative x voxel size. They are fixed in place, without
+    re-registering, by ``python -m tuba.species.human_fix_frame``.
+    """
+    if not os.path.exists(HALLE_CT_1MM):
+        return
+    import nibabel as nib
+    if nib.load(HALLE_CT_1MM).affine[0, 0] < 0:
+        raise RuntimeError(
+            f'{REG_DIR} holds Halle caches in the old mirrored left/right '
+            f'frame (issue #11; halle_ct_1mm.nii.gz has a negative x voxel '
+            f'size). Run `{FIX_COMMAND}` once: it keeps the saved '
+            f'registration, wraps it in x mirrors and rebuilds the warped '
+            f'products (the old files are moved to a backup folder).')
+
+
+def _halle_lps_to_halle_ras(halle_lps):
+    """ANTs LPS world for the Halle NIfTI -> TUBA Halle RAS:
     RAS = (-LPS_x, -LPS_y, LPS_z).
     """
     arr = np.atleast_2d(np.asarray(halle_lps, dtype=np.float64))
@@ -184,6 +211,7 @@ def mni_ras_to_halle_ras(mni_ras_xyz, reg_dir=None, prefix=SYN_PREFIX):
     """
     if reg_dir is None:
         reg_dir = REG_DIR
+    check_halle_frame()
     arr_in = np.asarray(mni_ras_xyz, dtype=np.float64)
     pts = np.atleast_2d(arr_in)
     mni_lps = np.column_stack([-pts[:, 0], -pts[:, 1], pts[:, 2]])
@@ -204,10 +232,11 @@ def mni_ras_to_halle_ras(mni_ras_xyz, reg_dir=None, prefix=SYN_PREFIX):
 # ---------------------------------------------------------------------------
 def downsample_halle_to_1mm(force=False, verbose=True):
     """Block-max downsample the Halle NRRD (0.125 mm) to 1 mm,
-    save as NIfTI with the LAS->RAS affine. Used as the ANTs fixed
+    save as NIfTI with the RAS affine. Used as the ANTs fixed
     image."""
     import nibabel as nib
     if os.path.exists(HALLE_CT_1MM) and not force:
+        check_halle_frame()
         if verbose:
             print(f'  using cached {HALLE_CT_1MM}')
         return HALLE_CT_1MM
@@ -259,7 +288,7 @@ def extract_outer_bone_surface(force=False, verbose=True):
              verts=verts_world_mm.astype(np.float32),
              vertex_normals=normals_world_mm.astype(np.float32),
              voxel_mm_downsampled=np.float32(new_voxel_mm),
-             frame=np.array('halle_ras_world_mm', dtype='<U32'))
+             frame=np.array('halle_ras_world_mm_v2', dtype='<U32'))
     if verbose:
         print(f'  wrote {OUTER_BONE_SURFACE}')
     return OUTER_BONE_SURFACE
@@ -273,11 +302,15 @@ def _load_outer_bone_surface_world_mm():
         npz = np.load(OUTER_BONE_SURFACE)
         verts = np.asarray(npz['verts'], dtype=np.float64)
         normals = np.asarray(npz['vertex_normals'], dtype=np.float64)
-        # Legacy raycast NPZ stores verts in NRRD-voxel-mm; new TUBA
-        # cache labels its frame. Detect legacy by absence of 'frame'.
-        if 'frame' not in npz.files or str(npz['frame']) != 'halle_ras_world_mm':
-            verts = nrrd_voxel_mm_to_halle_ras(verts)
-            normals = nrrd_voxel_mm_to_halle_ras(normals)
+        # Frames: no tag = legacy NRRD-voxel-mm (= Halle RAS now);
+        # 'halle_ras_world_mm' = the old mirrored frame (x = -i*vox):
+        # mirror x back; 'halle_ras_world_mm_v2' = corrected (issue #11).
+        tag = str(npz['frame']) if 'frame' in npz.files else ''
+        if tag == 'halle_ras_world_mm':
+            verts = verts * np.array([-1.0, 1.0, 1.0])
+            normals = normals * np.array([-1.0, 1.0, 1.0])
+        elif tag not in ('', 'halle_ras_world_mm_v2'):
+            raise RuntimeError(f'unknown frame tag {tag!r} in {OUTER_BONE_SURFACE}')
         return verts, normals
     if os.path.exists(OUTER_ENVELOPE_FALLBACK):
         npz = np.load(OUTER_ENVELOPE_FALLBACK)
@@ -297,6 +330,9 @@ def register_to_atlas(verbose=True):
     mask and T1 template into Halle space for QC.
     """
     halle_path = downsample_halle_to_1mm(verbose=verbose)
+    for f in (FLIP_X_MAT, FRAME_MARKER):          # a fresh fit needs no mirrors
+        if os.path.exists(f):
+            os.remove(f)
     fwd_stable, inv_stable, paths = warp.register_atlas_to_subject_intensity(
         atlas_intensity_path=ATLAS.t1_path,
         subject_intensity_path=halle_path,
@@ -444,15 +480,10 @@ def load_slab(apex_world_mm, beam_3d, slab_size_m, dx_target_m,
     if nrrd_path is None:
         nrrd_path = NRRD_PATH
     data, voxel_mm, _ = read_nrrd(nrrd_path, verbose=chatter)
-    # World axes in TUBA Halle RAS: axis 0 (NRRD +L) maps to RAS -x,
-    # so the world coordinate along axis 0 *decreases* as the storage
-    # index increases. RegularGridInterpolator accepts strictly
-    # monotonic (ascending OR descending) axes.
-    axes_world_mm = (
-        np.arange(data.shape[0]) * (-voxel_mm),
-        np.arange(data.shape[1]) * (+voxel_mm),
-        np.arange(data.shape[2]) * (+voxel_mm),
-    )
+    # World axes in TUBA Halle RAS, from the same affine as every cache.
+    aff = halle_affine_to_ras(voxel_mm)
+    axes_world_mm = tuple(np.arange(data.shape[a]) * aff[a, a]
+                          for a in range(3))
     out = slab.sample_slab_world_mm(
         skull_array=data.astype(np.float32),
         skull_world_axes=axes_world_mm,

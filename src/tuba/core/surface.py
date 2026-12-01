@@ -112,7 +112,7 @@ def raycast_outer_bone_surface_world_mm(bone_mask, voxel_mm,
     affine_storage_to_world : (3, 3) ndarray
         Storage-index -> world-mm rotation+sign matrix (no translation;
         the centroid offset is handled internally). For Halle this is
-        ``diag(-voxel_mm, +voxel_mm, +voxel_mm)``.
+        ``diag(+voxel_mm, +voxel_mm, +voxel_mm)`` (issue #11).
     n_azim, n_elev : int
         Spherical sampling counts. Default ``240 * 120 = 28800`` rays.
     return_normals : bool

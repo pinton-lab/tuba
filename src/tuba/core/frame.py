@@ -53,8 +53,8 @@ HALLE_NATIVE = WorldFrame(
     name='halle_native_ras',
     description=(
         'RAS world-mm derived from the Halle NRRD by overriding the '
-        'header (which tags the storage as LAS) with '
-        'diag(-vox, +vox, +vox). Origin sits at the NRRD corner, not '
+        'header (which tags the storage LPS; it is RAS, issue #11) with '
+        'diag(+vox, +vox, +vox). Origin sits at the NRRD corner, not '
         'at the bone centroid -- no PCA pre-alignment is run for the '
         'human pipeline. Consumers that expect '
         '`ALIGNED_RAS_BONE_CENTROID` must apply an offset or refuse to '

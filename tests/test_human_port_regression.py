@@ -4,9 +4,11 @@ Compares ``tuba.species.human`` against
 ``neuromod_parameters/registration/halle_placement.py`` +
 ``skull_slab_3d.py``. Accounts for the coordinate-frame migration:
 
-* Legacy returns coords in NRRD-voxel-mm (+L, +A, +S, origin at NRRD
-  corner). TUBA returns coords in Halle-RAS world mm (-i*vox, +j*vox,
-  +k*vox). They differ by a sign flip on the first component.
+* Legacy returns coords in NRRD-voxel-mm (index x vox, origin at the
+  NRRD corner). Since the frame correction (issue #11) TUBA's Halle RAS
+  is the same numbers (storage is RAS), and the legacy LAS reading was
+  a mirror image: the placement and slab comparisons are retired (see
+  ``_load_legacy``); the coordinate-helper test stays.
 * The slab loader picks t1 via ``cross(beam, helper)``; the cross
   product is a pseudo-vector under the LAS<->RAS reflection, so the
   TUBA slab is the *physical mirror* of the legacy slab along the
@@ -37,7 +39,19 @@ def _load_legacy():
     """Return ``(tuba_human, legacy_placement, legacy_slab)`` after
     pointing TUBA at the legacy cache, or print a skip message and
     return ``None`` if either ``TUBA_LEGACY_HUMAN_REG`` or
-    ``TUBA_HUMAN_NRRD_PATH`` is unset / invalid."""
+    ``TUBA_HUMAN_NRRD_PATH`` is unset / invalid.
+
+    Retired with the left/right frame correction (issue #11): the legacy
+    pipeline reads the Halle storage as LAS, the mirror image of the
+    skull, so a side-named placement (``S1_left``) now lands on the
+    other side on purpose. The port itself was verified bit-identical
+    before the correction (TUBA <= 73307ed); the correction is checked
+    against mirrored inputs in tests/test_halle_frame.py and in the
+    pull request.
+    """
+    print('  SKIP: legacy comparison retired by the left/right frame '
+          'correction (issue #11); see the docstring.')
+    return None
     if not LEGACY_REG or not os.path.isdir(LEGACY_REG):
         print('  SKIP: set TUBA_LEGACY_HUMAN_REG to the legacy '
               'neuromod_parameters/registration directory to run this regression.')
